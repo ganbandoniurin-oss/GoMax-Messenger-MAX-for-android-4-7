@@ -274,7 +274,11 @@ public class MainActivity extends Activity {
             final String p = phone.getText().toString().trim();
             run(new Job() { public void run() throws Exception {
                 if (!max.connected()) connect();
-                final String t = (String) max.request(17, Max.map("phone", p, "type", "START_AUTH", "language", "ru")).get("token");
+                Map auth = max.request(17, Max.map("phone", p, "type", "START_AUTH", "language", "ru"));
+                Object rawToken = auth.get("sms_token");
+                if (rawToken == null) rawToken = auth.get("token");
+                if (rawToken == null) throw new IOException("Сервер не вернул SMS-токен");
+                final String t = String.valueOf(rawToken);
                 ui.post(new Runnable() { public void run() { codeScreen(t); } });
             }});
         }});
@@ -286,12 +290,36 @@ public class MainActivity extends Activity {
             final String c = code.getText().toString().trim();
             run(new Job() { public void run() throws Exception {
                 Map r = max.request(18, Max.map("token", temp, "verifyCode", c, "authTokenType", "CHECK_CODE"));
-                Map a = (Map) r.get("tokenAttrs");
-                if (a == null || a.get("LOGIN") == null) throw new IOException("Нужен облачный пароль или регистрация - пока не поддерживается");
-                prefs.edit().putString("token", (String) ((Map) a.get("LOGIN")).get("token")).commit();
-                login();
+                Map challenge = (Map) r.get("passwordChallenge");
+                if (challenge != null) {
+                    final String trackId = String.valueOf(challenge.get("trackId"));
+                    final String hint = challenge.get("hint") == null ? "" : String.valueOf(challenge.get("hint"));
+                    ui.post(new Runnable() { public void run() { passwordScreen(trackId, hint); } });
+                    return;
+                }
+                finishLogin(r);
             }});
         }});
+    }
+    private void passwordScreen(final String trackId, String hint) {
+        screen("Пароль MAX");
+        label(hint.length() == 0 ? "Введите пароль двухфакторной защиты" : "Подсказка: " + hint);
+        final EditText password = field("Пароль", 129);
+        button("Продолжить", new View.OnClickListener() { public void onClick(View v) {
+            final String value = password.getText().toString();
+            run(new Job() { public void run() throws Exception {
+                Map r = max.request(115, Max.map("trackId", trackId, "password", value));
+                finishLogin(r);
+            }});
+        }});
+    }
+    private void finishLogin(Map r) throws Exception {
+        Map attrs = (Map) r.get("tokenAttrs");
+        Map login = attrs == null ? null : (Map) attrs.get("LOGIN");
+        Object token = login == null ? null : login.get("token");
+        if (token == null) throw new IOException("MAX не выдал токен входа. Проверьте пароль 2FA или повторите авторизацию.");
+        prefs.edit().putString("token", String.valueOf(token)).commit();
+        login();
     }
     private void chatsScreen() {
         screen("Сообщения");
