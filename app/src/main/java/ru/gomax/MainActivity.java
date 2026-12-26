@@ -54,10 +54,21 @@ public class MainActivity extends Activity {
         return ctx.getSocketFactory();
     }
 
+    private static String errorDetails(Throwable e) {
+        StringBuilder s = new StringBuilder();
+        int n = 0;
+        while (e != null && n++ < 6) {
+            if (s.length() > 0) s.append("\\nПричина: ");
+            s.append(e.getClass().getName()).append(": ").append(String.valueOf(e.getMessage()));
+            e = e.getCause();
+        }
+        return s.toString();
+    }
     private void run(final Job j) {
         work.post(new Runnable() { public void run() {
             try { j.run(); } catch (final Exception e) {
-                ui.post(new Runnable() { public void run() { if (inChat || isFinishing()) Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show(); else new AlertDialog.Builder(MainActivity.this).setTitle("Ошибка").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK", null).show(); } });
+                final String details = errorDetails(e);
+                ui.post(new Runnable() { public void run() { if (inChat || isFinishing()) Toast.makeText(MainActivity.this, "Ошибка: " + details, Toast.LENGTH_LONG).show(); else new AlertDialog.Builder(MainActivity.this).setTitle("Ошибка подключения").setMessage(details).setPositiveButton("OK", null).show(); } });
             }
         }});
     }
