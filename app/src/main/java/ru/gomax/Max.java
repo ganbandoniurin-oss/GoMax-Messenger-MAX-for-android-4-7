@@ -21,6 +21,7 @@ public class Max {
         raw.connect(new InetSocketAddress(HOST, 443), 15000);
         sock = (SSLSocket) tls.createSocket(raw, HOST, 443, true);
         sock.setSoTimeout(30000);
+        sock.setEnabledProtocols(new String[]{"TLSv1.2"});
         sock.startHandshake();
         if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(HOST, sock.getSession())) {
             close(); throw new IOException("Чужой сертификат");
