@@ -18,7 +18,7 @@ import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider;
 
 public class MainActivity extends Activity {
     interface Job { void run() throws Exception; }
-    private Max max; private Handler work; private final Handler ui = new Handler();
+    private Max max; Runnable stopMedia; private int pendingCallPermission; private long pendingCallPeer; private Map currentChat; private Handler work; private final Handler ui = new Handler();
     private SharedPreferences prefs; private LinearLayout root; private ArrayAdapter<String> list;
     private long myId, openChat; private boolean inChat;
     private final List<Map> chats = new ArrayList<Map>();
@@ -340,10 +340,47 @@ public class MainActivity extends Activity {
             prefs.edit().remove("token").commit(); max.close(); back = true; phoneScreen();
         }});
     }
+    Max callClient() { return max; }
+    private long callPeerId(Map chat) {
+        Object raw=chat.get("participants");
+        if(!(raw instanceof Map)) return 0;
+        for(Object key:((Map)raw).keySet()) {
+            try { long id=Long.parseLong(String.valueOf(key)); if(id!=myId) return id; }
+            catch(Exception ignored) {}
+        }
+        return 0;
+    }
+    private void launchCall(final boolean video) {
+        if(currentChat==null)return;
+        final long peer=callPeerId(currentChat);
+        if(peer==0){Toast.makeText(this,"Не найден ID собеседника",Toast.LENGTH_LONG).show();return;}
+        if(Build.VERSION.SDK_INT<16){Toast.makeText(this,"Звонки требуют Android 4.1 или новее",Toast.LENGTH_LONG).show();return;}
+        if(Build.VERSION.SDK_INT>=23) {
+            ArrayList<String> missing=new ArrayList<String>();
+            if(checkSelfPermission("android.permission.RECORD_AUDIO")!=0)missing.add("android.permission.RECORD_AUDIO");
+            if(video && checkSelfPermission("android.permission.CAMERA")!=0)missing.add("android.permission.CAMERA");
+            if(!missing.isEmpty()){pendingCallPeer=peer;pendingCallPermission=video?2:1;requestPermissions(missing.toArray(new String[missing.size()]),701);return;}
+        }
+        if(max==null || !max.connected()){Toast.makeText(this,"Сначала войдите в MAX",Toast.LENGTH_LONG).show();return;}
+        RtcCall.start(this,peer,video);
+    }
+    public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==701) {
+            boolean ok=grantResults.length>0;
+            for(int result:grantResults)if(result!=0)ok=false;
+            if(ok && currentChat!=null && callPeerId(currentChat)==pendingCallPeer && max!=null && max.connected())
+                RtcCall.start(this,pendingCallPeer,pendingCallPermission==2);
+            else Toast.makeText(this,"Нужны разрешения на микрофон и камеру",Toast.LENGTH_LONG).show();
+        }
+    }
     private void chatScreen(Map chat) {
+        currentChat=chat;
         openChat = num(chat.get("id"));
         screen(title(chat)); inChat = true;
         barButton("Назад", false, new View.OnClickListener() { public void onClick(View v) { onBackPressed(); } });
+        barButton("Аудио", true, new View.OnClickListener() { public void onClick(View v) { launchCall(false); } });
+        button("Видеозвонок", new View.OnClickListener() { public void onClick(View v) { launchCall(true); } });
         listView().setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
         final EditText text = input("Сообщение", 1);
         LinearLayout row = new LinearLayout(this); row.setPadding(px(6), px(6), px(6), px(6));
@@ -392,7 +429,7 @@ public class MainActivity extends Activity {
         }});
         ui.postDelayed(this, 5000);
     }};
-    public void onBackPressed() { if (inChat) { ui.removeCallbacks(poll); back = true; chatsScreen(); } else super.onBackPressed(); }
+    public void onBackPressed() { if (stopMedia!=null) { stopMedia.run(); return; } if (inChat) { ui.removeCallbacks(poll); back = true; chatsScreen(); } else super.onBackPressed(); }
     protected void onPause() { super.onPause(); ui.removeCallbacks(poll); }
     protected void onResume() { super.onResume(); if (inChat) ui.post(poll); }
 }
