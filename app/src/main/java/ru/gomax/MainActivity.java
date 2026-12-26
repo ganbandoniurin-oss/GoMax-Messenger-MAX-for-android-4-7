@@ -7,6 +7,7 @@ import android.text.SpannableString;
 import android.text.style.*;
 import android.os.*;
 import android.view.*;
+import android.view.animation.*;
 import android.widget.*;
 import java.io.*;
 import java.security.*;
@@ -56,7 +57,7 @@ public class MainActivity extends Activity {
     private void run(final Job j) {
         work.post(new Runnable() { public void run() {
             try { j.run(); } catch (final Exception e) {
-                ui.post(new Runnable() { public void run() { Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show(); } });
+                ui.post(new Runnable() { public void run() { if (inChat || isFinishing()) Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show(); else new AlertDialog.Builder(MainActivity.this).setTitle("Ошибка").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK", null).show(); } });
             }
         }});
     }
@@ -136,6 +137,47 @@ public class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(px(Math.min(col(RADIUS), radius))); g.setStroke(1, 0xffa0a4ab); return g;
     }
     private RelativeLayout bar;
+
+    private FrameLayout host; private boolean back; private String lastKey;
+    private static Animation slide(float x1, float x2, float y1, float y2) {
+        int r = Animation.RELATIVE_TO_PARENT;
+        return new TranslateAnimation(r, x1, r, x2, r, y1, r, y2);
+    }
+    private static Animation zoom(float x, float y, float px, float py) {
+        AnimationSet a = new AnimationSet(false); int r = Animation.RELATIVE_TO_SELF;
+        a.addAnimation(new ScaleAnimation(x, 1, y, 1, r, px, r, py));
+        a.addAnimation(new AlphaAnimation(0, 1)); return a;
+    }
+    private void show(final View next, String name) {
+        if (host == null) { host = new FrameLayout(this); host.setBackgroundColor(0xff000000); setContentView(host); }
+        final View old = host.getChildCount() > 0 ? host.getChildAt(host.getChildCount() - 1) : null;
+        String key = th() + name; boolean same = key.equals(lastKey); lastKey = key;
+        float d = back ? -1 : 1; back = false;
+        host.addView(next, -1, -1);
+        if (same) { if (old != null) host.removeView(old); return; }
+        Animation in, out = null; Interpolator curve = new DecelerateInterpolator();
+        int time = 320;
+        switch (th()) {
+            case 0: case 1:
+                if (old == null) { in = zoom(.2f, .2f, .5f, .5f); time = 400; }
+                else { in = slide(d, 0, 0, 0); out = slide(0, -d, 0, 0); curve = new AccelerateDecelerateInterpolator(); }
+                break;
+            case 2: in = slide(0, 0, 1, 0); time = 400; break;
+            case 3: in = slide(0, 0, .25f, 0); time = 220; break;
+            case 4: in = new ScaleAnimation(1, 1, 0, 1); curve = new LinearInterpolator(); time = 200; break;
+            case 5: in = zoom(.8f, .8f, .5f, .5f); time = 250; break;
+            case 6: in = zoom(1, .95f, .5f, 1); time = 220; break;
+            case 7: in = zoom(.1f, 1, 0, .5f); break;
+            case 8: in = zoom(.1f, .1f, 0, 1); time = 250; break;
+            case 9: in = new AlphaAnimation(0, 1); time = 250; break;
+            case 10: in = zoom(.6f, .6f, .5f, .5f); curve = new OvershootInterpolator(); time = 420; break;
+            default: in = slide(0, 0, -1, 0); curve = new LinearInterpolator(); time = 500;
+        }
+        in.setDuration(time); in.setInterpolator(curve); next.startAnimation(in);
+        if (old == null) return;
+        if (out != null) { out.setDuration(time); out.setInterpolator(curve); out.setFillAfter(true); old.startAnimation(out); }
+        ui.postDelayed(new Runnable() { public void run() { old.clearAnimation(); host.removeView(old); } }, time);
+    }
     private void screen(String name) {
         inChat = false;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
@@ -153,7 +195,7 @@ public class MainActivity extends Activity {
         t.setSingleLine(); t.setGravity(Gravity.CENTER); t.setPadding(px(80), 0, px(80), 0);
         bar.addView(t, -1, px(44));
         root.addView(bar, -1, px(44));
-        setContentView(root);
+        show(root, name);
     }
     private Button small(String s, Drawable bg, View.OnClickListener l) {
         Button b = new Button(this); b.setText(s); b.setTextColor(0xffffffff); b.setTextSize(13);
@@ -256,7 +298,7 @@ public class MainActivity extends Activity {
             run(new Job() { public void run() throws Exception { login(); } });
         }});
         barButton("Выйти", false, new View.OnClickListener() { public void onClick(View v) {
-            prefs.edit().remove("token").commit(); max.close(); phoneScreen();
+            prefs.edit().remove("token").commit(); max.close(); back = true; phoneScreen();
         }});
     }
     private void chatScreen(Map chat) {
@@ -311,7 +353,7 @@ public class MainActivity extends Activity {
         }});
         ui.postDelayed(this, 5000);
     }};
-    public void onBackPressed() { if (inChat) { ui.removeCallbacks(poll); chatsScreen(); } else super.onBackPressed(); }
+    public void onBackPressed() { if (inChat) { ui.removeCallbacks(poll); back = true; chatsScreen(); } else super.onBackPressed(); }
     protected void onPause() { super.onPause(); ui.removeCallbacks(poll); }
     protected void onResume() { super.onResume(); if (inChat) ui.post(poll); }
 }
