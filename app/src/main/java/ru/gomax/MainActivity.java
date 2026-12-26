@@ -155,7 +155,7 @@ public class MainActivity extends Activity {
         float d = back ? -1 : 1; back = false;
         host.addView(next, -1, -1);
         if (same) { if (old != null) host.removeView(old); return; }
-        Animation in, out = null; Interpolator curve = new DecelerateInterpolator();
+        Animation in, out = null; android.view.animation.Interpolator curve = new DecelerateInterpolator();
         int time = 320;
         switch (th()) {
             case 0: case 1:
