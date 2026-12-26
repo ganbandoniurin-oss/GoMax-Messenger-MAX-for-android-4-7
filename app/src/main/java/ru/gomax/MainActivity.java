@@ -72,9 +72,9 @@ public class MainActivity extends Activity {
             }
         }});
     }
-    private void connect() throws IOException { max.connect(prefs.getString("device", "")); }
+    private void connect() throws Exception { max.connect(prefs.getString("device", "")); }
 
-    private void login() throws IOException {
+    private void login() throws Exception {
         connect();
         Map r = max.request(19, Max.map("interactive", true, "token", prefs.getString("token", ""),
             "chatsSync", 0, "contactsSync", 0, "presenceSync", 0, "draftsSync", 0, "chatsCount", 40));
@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
         row.addView(send, -2, px(40)); root.addView(row, -1, -2);
         ui.removeCallbacks(poll); ui.post(poll);
     }
-    private void login0() throws IOException {
+    private void login0() throws Exception {
         connect();
         max.request(19, Max.map("interactive", true, "token", prefs.getString("token", ""),
             "chatsSync", 0, "contactsSync", 0, "presenceSync", 0, "draftsSync", 0, "chatsCount", 1));
