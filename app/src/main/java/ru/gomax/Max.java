@@ -26,9 +26,15 @@ public class Max {
             close(); throw new IOException("Чужой сертификат");
         }
         in = new DataInputStream(sock.getInputStream()); out = sock.getOutputStream();
-        Map<String,Object> ua = map("deviceType","ANDROID", "appVersion","25.21.3", "osVersion","Android 7.0",
-            "timezone","Europe/Moscow", "screen","hdpi 240dpi 480x800", "pushDeviceType","GCM",
-            "locale","ru", "deviceName","GoMax", "deviceLocale","ru", "buildNumber",6498);
+        // Передаём реальные сведения об устройстве, не подставляя чужую модель или версию Android.
+        String osVersion = "Android " + Build.VERSION.RELEASE;
+        String deviceName = (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER + " ")
+            + (Build.MODEL == null ? "Unknown" : Build.MODEL);
+        String locale = Locale.getDefault().toString();
+        String timezone = TimeZone.getDefault().getID();
+        Map<String,Object> ua = map("deviceType","ANDROID", "appVersion","25.21.3",
+            "osVersion",osVersion, "timezone",timezone, "pushDeviceType","GCM",
+            "locale",locale, "deviceName",deviceName.trim(), "deviceLocale",locale, "buildNumber",6498);
         request(6, map("userAgent", ua, "deviceId", deviceId));
     }
 
