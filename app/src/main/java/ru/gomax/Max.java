@@ -2,6 +2,7 @@ package ru.gomax;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import android.os.Build;
 import javax.net.ssl.*;
 
 /** Неофициальный клиент протокола: TLS + 10 байт заголовка + MessagePack. */
@@ -11,7 +12,7 @@ public class Max {
     private SSLSocket sock; private DataInputStream in; private OutputStream out; private int seq;
     public Max(SSLSocketFactory f) { tls = f; }
 
-    public boolean connected() { return sock != null; }
+    public boolean connected() { return sock != null && sock.isConnected() && !sock.isClosed(); }
     public void close() { try { if (sock != null) sock.close(); } catch (IOException e) {} sock = null; }
 
     public void connect(String deviceId) throws IOException {
