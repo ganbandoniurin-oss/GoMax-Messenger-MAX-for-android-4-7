@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ru.gomax'
   compileSdk 33
-  defaultConfig { applicationId 'ru.gomax'; minSdk 14; targetSdk 24; versionCode 8; versionName '0.8' }
+  defaultConfig { applicationId 'ru.gomax'; minSdk 14; targetSdk 24; versionCode 9; versionName '0.9' }
   buildTypes { debug { minifyEnabled true; proguardFiles 'rules.pro' } }
   lintOptions { abortOnError false }
 }
