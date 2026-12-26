@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'ru.gomax'
+  compileSdk 33
+  defaultConfig { applicationId 'ru.gomax'; minSdk 5; targetSdk 24; versionCode 3; versionName '0.3' }
+  buildTypes { debug { minifyEnabled true; proguardFiles 'rules.pro' } }
+  lintOptions { abortOnError false }
+}
+dependencies { implementation 'org.bouncycastle:bctls-jdk15to18:1.78.1' }
