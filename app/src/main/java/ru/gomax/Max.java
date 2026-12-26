@@ -2,31 +2,23 @@ package ru.gomax;
 import java.io.*;
 import java.net.*;
 import java.util.*;
-import javax.net.ssl.*;
 import android.os.Build;
 
 /** Неофициальный клиент протокола: TLS + 10 байт заголовка + MessagePack. */
 public class Max {
     static final String HOST = "api2.oneme.ru";
-    private final SSLSocketFactory tls;
-    private SSLSocket sock; private DataInputStream in; private OutputStream out; private int seq;
-    public Max(SSLSocketFactory f) { tls = f; }
+    private final MainActivity ui;
+    private MaxTls tls; private DataInputStream in; private OutputStream out; private int seq;
+    private boolean alive;
+    public Max(MainActivity ui) { this.ui = ui; }
 
-    public boolean connected() { return sock != null && sock.isConnected() && !sock.isClosed(); }
-    public void close() { try { if (sock != null) sock.close(); } catch (IOException e) {} sock = null; }
+    public boolean connected() { return alive && tls != null; }
+    public void close() { alive = false; if (tls != null) tls.close(); tls = null; in = null; out = null; }
 
     public void connect(String deviceId) throws IOException {
         close();
-        Socket raw = new Socket();
-        raw.connect(new InetSocketAddress(HOST, 443), 15000);
-        sock = (SSLSocket) tls.createSocket(raw, HOST, 443, true);
-        sock.setSoTimeout(30000);
-        sock.setEnabledProtocols(new String[]{"TLSv1.2"});
-        sock.startHandshake();
-        if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(HOST, sock.getSession())) {
-            close(); throw new IOException("Чужой сертификат");
-        }
-        in = new DataInputStream(sock.getInputStream()); out = sock.getOutputStream();
+        tls = new MaxTls(ui, HOST, 443);
+        in = new DataInputStream(tls.in()); out = tls.out(); alive = true;
         String osVersion = "Android " + Build.VERSION.RELEASE;
         String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER;
         String model = Build.MODEL == null ? "Unknown" : Build.MODEL;
