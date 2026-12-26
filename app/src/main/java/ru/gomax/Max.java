@@ -7,7 +7,7 @@ import android.os.Build;
 
 /** Неофициальный клиент протокола: TLS + 10 байт заголовка + MessagePack. */
 public class Max {
-    static final String HOST = "api.oneme.ru";
+    static final String HOST = "api2.oneme.ru";
     private final SSLSocketFactory tls;
     private SSLSocket sock; private DataInputStream in; private OutputStream out; private int seq;
     public Max(SSLSocketFactory f) { tls = f; }
@@ -40,17 +40,16 @@ public class Max {
         String hex = deviceId.replace("-", "");
         if (hex.length() < 16) throw new IOException("Некорректный идентификатор устройства");
         hex = hex.substring(0, 16);
-        request(6, map("mt_instanceid", deviceId, "userAgent", ua,
-            "clientSessionId", 1 + new Random().nextInt(70), "deviceId", hex));
+        request(6, map("clientSessionId", 1, "deviceId", deviceId, "userAgent", ua));
     }
 
     public synchronized Map request(int opcode, Map payload) throws IOException {
         try {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); pack(new DataOutputStream(b), payload);
             ByteArrayOutputStream f = new ByteArrayOutputStream(); DataOutputStream d = new DataOutputStream(f);
-            int s = seq = (seq + 1) & 0xFF;
+            int s = seq = (seq + 1) & 0xFFFF;
             // Header: version:u8, cmd:u8, seq:u16, opcode:u16, payloadLength:u32.
-            d.writeByte(10); d.writeByte(0); d.writeShort(s); d.writeShort(opcode); d.writeInt(b.size()); b.writeTo(d);
+            d.writeByte(11); d.writeByte(0); d.writeShort(s); d.writeShort(opcode); d.writeInt(b.size()); b.writeTo(d);
             out.write(f.toByteArray()); out.flush();
             while (true) {
                 int version = in.readUnsignedByte();
@@ -58,15 +57,18 @@ public class Max {
                 int rs = in.readUnsignedShort();
                 int op = in.readUnsignedShort();
                 int len = in.readInt();
-                if (len < 0 || len > 16 * 1024 * 1024) throw new IOException("Некорректная длина ответа: " + len);
-                byte[] data = new byte[len]; in.readFully(data);
+                int payloadLength = len & 0xFFFFFF;
+                if (payloadLength > 16 * 1024 * 1024) throw new IOException("Некорректная длина ответа: " + payloadLength);
+                byte[] data = new byte[payloadLength]; in.readFully(data);
                 if (rs != s || op != opcode) continue;
                 if (cmd == 0) continue;
                 if (cmd != 1) {
-                    Object er = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(skipLeadingInts(data))));
+                    if ((len >>> 24) != 0) data = lz4(data);
+                    Object er = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(data)));
                     throw new ServerError("MAX opcode " + opcode + " cmd=" + cmd + " response: " + String.valueOf(er));
                 }
-                Object r = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(skipLeadingInts(data))));
+                if ((len >>> 24) != 0) data = lz4(data);
+                Object r = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(data)));
                 Map m = r instanceof Map ? (Map) r : new HashMap();
                 return m;
             }
@@ -80,22 +82,6 @@ public class Max {
         Map<String,Object> m = new LinkedHashMap<String,Object>();
         for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
         return m;
-    }
-
-    // MAX TCP responses prepend two MessagePack integers before the object.
-    static byte[] skipLeadingInts(byte[] data) throws IOException {
-        int p = 0;
-        for (int n = 0; n < 2 && p < data.length; n++) {
-            int t = data[p] & 255;
-            if (t <= 0x7f || t >= 0xe0) p++;
-            else if (t == 0xd0) p += 2;
-            else if (t == 0xd1) p += 3;
-            else if (t == 0xd2) p += 5;
-            else if (t == 0xd3) p += 9;
-            else break;
-            if (p > data.length) throw new IOException("Повреждены служебные поля ответа MAX");
-        }
-        return Arrays.copyOfRange(data, p, data.length);
     }
 
     static byte[] lz4(byte[] s) {
