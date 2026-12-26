@@ -159,7 +159,7 @@ public final class RtcCall implements okhttp3.internal.ws.CallSocket.Listener {
                     "isWaitForAdminEnabled",false,"hexCapability",CAPS)).toString();
                 Max client=ui.callClient();
                 if(ended)return;
-                Map<?,?> reply=client.request(78,map("conversationId",UUID.randomUUID().toString(),"calleeIds",Collections.singletonList(callee),"internalParams",params,"isVideo",video));
+                Map<?,?> reply=client.request(78,Max.map("conversationId",UUID.randomUUID().toString(),"calleeIds",Collections.singletonList(callee),"internalParams",params,"isVideo",video));
                 JSONObject data=new JSONObject(String.valueOf(reply.get("internalCallerParams")));
                 later(()->{
                     self=data.getJSONObject("id").getLong("internal");
@@ -186,7 +186,7 @@ public final class RtcCall implements okhttp3.internal.ws.CallSocket.Listener {
         if(!socket.send(obj.put("command",cmd).put("sequence",++sequence).toString()))throw new java.io.IOException();
     }
     void media(String cmd)throws Exception{
-        send(cmd,new JSONObject().put("mediaSettings",new JSONObject(map("isAudioEnabled",mic.enabled(),"isVideoEnabled",video,"isScreenSharingEnabled",false,"isAnimojiEnabled",false))));
+        send(cmd,new JSONObject().put("mediaSettings",new JSONObject(Max.map("isAudioEnabled",mic.enabled(),"isVideoEnabled",video,"isScreenSharingEnabled",false,"isAnimojiEnabled",false))));
     }
     public void message(String text){
         later(()->{
@@ -252,13 +252,13 @@ public final class RtcCall implements okhttp3.internal.ws.CallSocket.Listener {
         }
         void transmit(JSONObject data)throws Exception{
             if(other!=null)other.receive(data);
-            else send("transmit-data",new JSONObject(map("participantId",peer,"participantType",type,"deviceIdx",device,"data",data,"capabilities",CAPS)));
+            else send("transmit-data",new JSONObject(Max.map("participantId",peer,"participantType",type,"deviceIdx",device,"data",data,"capabilities",CAPS)));
         }
         void offer(){pc.createOffer(local(),new MediaConstraints());}
         Sdp local(){return new Sdp(){
             public void onCreateSuccess(SessionDescription desc){later(()->pc.setLocalDescription(new Sdp(){
                 public void onSetSuccess(){later(()->{
-                    transmit(new JSONObject().put("sdp",new JSONObject(map("type",desc.type.canonicalForm(),"sdp",desc.description))));
+                    transmit(new JSONObject().put("sdp",new JSONObject(Max.map("type",desc.type.canonicalForm(),"sdp",desc.description))));
                     if(callee!=0)media("accept-call");
                 });}
             },desc));}
@@ -284,7 +284,7 @@ public final class RtcCall implements okhttp3.internal.ws.CallSocket.Listener {
                 if(ready)pc.addIceCandidate(candidate);else waiting.add(candidate);
             }
         }
-        public void onIceCandidate(IceCandidate c){later(()->transmit(new JSONObject().put("candidate",new JSONObject(map("candidate",c.sdp,"sdpMid",c.sdpMid,"sdpMLineIndex",c.sdpMLineIndex)))));}
+        public void onIceCandidate(IceCandidate c){later(()->transmit(new JSONObject().put("candidate",new JSONObject(Max.map("candidate",c.sdp,"sdpMid",c.sdpMid,"sdpMLineIndex",c.sdpMLineIndex)))));}
         public void onIceConnectionChange(PeerConnection.IceConnectionState s){later(()->{
             if(s==PeerConnection.IceConnectionState.DISCONNECTED){
                 main.postDelayed(()->{if(!ended&&pc.iceConnectionState()==PeerConnection.IceConnectionState.DISCONNECTED)fail("Связь потеряна");},9000);
