@@ -2,12 +2,12 @@ package ru.gomax;
 import java.io.*;
 import java.net.*;
 import java.util.*;
-import android.os.Build;
 import javax.net.ssl.*;
+import android.os.Build;
 
 /** Неофициальный клиент протокола: TLS + 10 байт заголовка + MessagePack. */
 public class Max {
-    static final String HOST = "api.oneme.ru";
+    static final String HOST = "api2.oneme.ru";
     private final SSLSocketFactory tls;
     private SSLSocket sock; private DataInputStream in; private OutputStream out; private int seq;
     public Max(SSLSocketFactory f) { tls = f; }
@@ -26,16 +26,21 @@ public class Max {
             close(); throw new IOException("Чужой сертификат");
         }
         in = new DataInputStream(sock.getInputStream()); out = sock.getOutputStream();
-        // Передаём реальные сведения об устройстве, не подставляя чужую модель или версию Android.
         String osVersion = "Android " + Build.VERSION.RELEASE;
-        String deviceName = (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER + " ")
-            + (Build.MODEL == null ? "Unknown" : Build.MODEL);
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER;
+        String model = Build.MODEL == null ? "Unknown" : Build.MODEL;
         String locale = Locale.getDefault().toString();
         String timezone = TimeZone.getDefault().getID();
-        Map<String,Object> ua = map("deviceType","ANDROID", "appVersion","25.21.3",
-            "osVersion",osVersion, "timezone",timezone, "pushDeviceType","GCM",
-            "locale",locale, "deviceName",deviceName.trim(), "deviceLocale",locale, "buildNumber",6498);
-        request(6, map("userAgent", ua, "deviceId", deviceId));
+        String arch = Build.CPU_ABI == null ? "unknown" : Build.CPU_ABI;
+        Map<String,Object> ua = map("deviceType","ANDROID", "appVersion","26.45.0",
+            "osVersion",osVersion, "arch",arch, "timezone",timezone, "pushDeviceType","GCM",
+            "locale",locale, "deviceName",(manufacturer + " " + model).trim(),
+            "deviceLocale",locale, "buildNumber",6960);
+        String hex = deviceId.replace("-", "");
+        if (hex.length() < 16) throw new IOException("Некорректный идентификатор устройства");
+        hex = hex.substring(0, 16);
+        request(6, map("mt_instanceid", deviceId, "userAgent", ua,
+            "clientSessionId", 1 + new Random().nextInt(70), "deviceId", hex));
     }
 
     public synchronized Map request(int opcode, Map payload) throws IOException {
@@ -89,7 +94,12 @@ public class Max {
     static void pack(DataOutputStream d, Object o) throws IOException {
         if (o == null) d.writeByte(0xc0);
         else if (o instanceof Boolean) d.writeByte((Boolean) o ? 0xc3 : 0xc2);
-        else if (o instanceof Number) { d.writeByte(0xd3); d.writeLong(((Number) o).longValue()); }
+        else if (o instanceof Number) {
+            long v = ((Number) o).longValue();
+            if (v >= 0 && v < 128) d.writeByte((int) v);
+            else if (v >= Integer.MIN_VALUE && v <= Integer.MAX_VALUE) { d.writeByte(0xd2); d.writeInt((int) v); }
+            else { d.writeByte(0xd3); d.writeLong(v); }
+        }
         else if (o instanceof String) { byte[] b = ((String) o).getBytes("UTF-8"); d.writeByte(0xdb); d.writeInt(b.length); d.write(b); }
         else if (o instanceof List) { d.writeByte(0xdd); d.writeInt(((List) o).size()); for (Object x : (List) o) pack(d, x); }
         else { Map<?,?> m = (Map<?,?>) o; d.writeByte(0xdf); d.writeInt(m.size());
