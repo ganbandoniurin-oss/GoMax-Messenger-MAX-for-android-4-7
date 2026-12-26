@@ -4,7 +4,7 @@ import java.net.*;
 import java.util.*;
 import android.os.Build;
 
-/** Неофициальный клиент протокола: TLS + 10 байт заголовка + MessagePack. */
+/** Неофициальный клиент протокола: TLS + 10-байтовый заголовок MAX v11 + MessagePack. */
 public class Max {
     static final String HOST = "api2.oneme.ru";
     private final MainActivity ui;
@@ -15,7 +15,7 @@ public class Max {
     public boolean connected() { return alive && tls != null; }
     public void close() { alive = false; if (tls != null) tls.close(); tls = null; in = null; out = null; }
 
-    public void connect(String deviceId) throws IOException {
+    public void connect(String deviceId) throws Exception {
         close();
         tls = new MaxTls(ui, HOST, 443);
         in = new DataInputStream(tls.in()); out = tls.out(); alive = true;
