@@ -48,17 +48,26 @@ public class Max {
         try {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); pack(new DataOutputStream(b), payload);
             ByteArrayOutputStream f = new ByteArrayOutputStream(); DataOutputStream d = new DataOutputStream(f);
-            int s = seq = (seq + 1) & 255;
-            d.writeByte(10); d.writeShort(0); d.writeByte(s); d.writeShort(opcode); d.writeInt(b.size()); b.writeTo(d);
+            int s = seq = (seq + 1) & 0xFFFF;
+            // Header: version:u8, cmd:u8, seq:u16, opcode:u16, payloadLength:u32.
+            d.writeByte(10); d.writeByte(0); d.writeShort(s); d.writeShort(opcode); d.writeInt(b.size()); b.writeTo(d);
             out.write(f.toByteArray()); out.flush();
             while (true) {
-                in.readByte(); int cmd = in.readUnsignedShort(), rs = in.readUnsignedByte(), op = in.readUnsignedShort();
-                int len = in.readInt(); byte[] data = new byte[len & 0xFFFFFF]; in.readFully(data);
-                if (cmd == 0 || rs != s || op != opcode) continue;
-                if ((len >>> 24) != 0) data = lz4(data);
+                int version = in.readUnsignedByte();
+                int cmd = in.readUnsignedByte();
+                int rs = in.readUnsignedShort();
+                int op = in.readUnsignedShort();
+                int len = in.readInt();
+                if (len < 0 || len > 16 * 1024 * 1024) throw new IOException("Некорректная длина ответа: " + len);
+                byte[] data = new byte[len]; in.readFully(data);
+                if (rs != s || op != opcode) continue;
+                if (cmd == 0) continue;
+                if (cmd != 1) {
+                    Object er = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(data)));
+                    throw new ServerError("MAX opcode " + opcode + " cmd=" + cmd + " response: " + String.valueOf(er));
+                }
                 Object r = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(data)));
                 Map m = r instanceof Map ? (Map) r : new HashMap();
-                if (cmd != 0x100) throw new ServerError("MAX opcode " + opcode + " response: " + m.toString());
                 return m;
             }
         } catch (ServerError e) { throw e; }
