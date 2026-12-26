@@ -1,0 +1,7 @@
+-dontobfuscate
+-dontoptimize
+-dontwarn **
+-keep class ru.gomax.** { *; }
+-keep class org.bouncycastle.jsse.** { *; }
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class org.bouncycastle.jce.provider.** { *; }
