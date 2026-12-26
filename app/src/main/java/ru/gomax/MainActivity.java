@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
         HandlerThread t = new HandlerThread("net"); t.start(); work = new Handler(t.getLooper());
         screen("GoMax"); label("Подключение...");
         run(new Job() { public void run() throws Exception {
-            max = new Max(this);
+            max = new Max(MainActivity.this);
             if (prefs.contains("token")) login(); else { connect(); ui.post(new Runnable() { public void run() { phoneScreen(); } }); }
         }});
     }
