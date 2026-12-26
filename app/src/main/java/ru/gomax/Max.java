@@ -58,7 +58,7 @@ public class Max {
                 if ((len >>> 24) != 0) data = lz4(data);
                 Object r = data.length == 0 ? null : unpack(new DataInputStream(new ByteArrayInputStream(data)));
                 Map m = r instanceof Map ? (Map) r : new HashMap();
-                if (cmd != 0x100) throw new ServerError(String.valueOf(m.containsKey("localizedMessage") ? m.get("localizedMessage") : m));
+                if (cmd != 0x100) throw new ServerError("MAX opcode " + opcode + " response: " + m.toString());
                 return m;
             }
         } catch (ServerError e) { throw e; }
