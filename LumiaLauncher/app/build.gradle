@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'ru.lumia'
+  compileSdk 33
+  defaultConfig { applicationId 'ru.lumia'; minSdk 7; targetSdk 24; versionCode 1; versionName "1.0" }
+  lintOptions { abortOnError false }
+}
